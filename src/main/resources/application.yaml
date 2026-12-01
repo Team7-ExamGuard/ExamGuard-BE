@@ -27,6 +27,15 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+# 쿠버네티스 probe 주소 /actuator/health/liveness·readiness
+# 쿠버네티스 안에서는 자동으로 켜지지만, 로컬·테스트에서도 같은 주소로 확인할 수 있게 항상 켠다.
+# liveness는 앱 자체 상태만 본다 (DB 장애로 Pod가 줄줄이 재시작되지 않게)
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
 jwt:
   secret: ${JWT_SECRET}            # 32바이트 이상. 로컬은 .env, 서버는 환경 변수로 주입
   access-token-validity: 3h        # 시험 시간보다 길게 (시험 중 만료되면 답안 저장이 막힘)

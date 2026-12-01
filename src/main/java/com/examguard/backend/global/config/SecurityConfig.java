@@ -44,8 +44,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/login").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         // /actuator/health: docker compose 헬스체크가 토큰 없이 호출
+                        // /actuator/health/liveness·readiness: 쿠버네티스 probe가 토큰 없이 호출
                         // /error: 막아두면 실제 에러가 401로 가려짐
-                        .requestMatchers("/actuator/health", "/error").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/liveness",
+                                "/actuator/health/readiness", "/error").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/student/**").hasRole("STUDENT")
                         .anyRequest().authenticated()
