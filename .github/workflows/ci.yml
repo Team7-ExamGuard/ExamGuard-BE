@@ -2,6 +2,7 @@ name: ci
 
 # PR을 열거나 main에 push할 때 테스트·빌드 확인
 # main에 push되면 Docker 이미지도 만들어 GHCR에 올린다
+# 이미지가 올라가면 GitOps 리포의 이미지 태그도 바꿔 ArgoCD가 자동 배포하게 한다
 on:
   pull_request:
   push:
@@ -92,3 +93,38 @@ jobs:
           # 레이어 캐시를 GitHub Actions 캐시에 저장
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # main에 이미지가 올라가면 GitOps 리포의 이미지 태그를 이 커밋 SHA로 바꾼다
+  # → ArgoCD가 Git 변경을 감지해 자동 배포 (기본 3분 간격 확인)
+  # GitOps 리포 쓰기는 그 리포 전용 deploy key(GITOPS_DEPLOY_KEY)로 한다
+  update-gitops:
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: update-gitops # 이 저장소에서 연속 push가 겹치면 순서대로 처리
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Team7-ExamGuard/ExamGuard-GitOps
+          ssh-key: ${{ secrets.GITOPS_DEPLOY_KEY }}
+          path: gitops
+
+      - name: 이미지 태그 갱신 후 push
+        working-directory: gitops
+        env:
+          SECTION: backend
+          TAG: ${{ github.sha }}
+          SOURCE: ${{ github.repository }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            # backend: 블록 안의 tag 줄만 바꾼다 (주석·서식은 그대로)
+            sed -i "/^${SECTION}:/,/^[a-z]/ s|^\(    tag: \).*|\1\"${TAG}\"|" charts/examguard/values.yaml
+            git diff --quiet && { echo "이미 ${TAG}"; exit 0; }
+            git commit -qam "deploy: ${SECTION} ${TAG::7} (${SOURCE})"
+            git push && exit 0
+            # FE·BE가 동시에 push해 거절되면 최신 main을 받아 다시 시도
+            git fetch -q origin main && git reset -q --hard origin/main
+          done
+          exit 1
