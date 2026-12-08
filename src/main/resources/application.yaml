@@ -35,6 +35,17 @@ management:
     health:
       probes:
         enabled: true
+  # 노출할 actuator 주소 (기본은 health만). prometheus: Alloy가 15초마다 가져가는 메트릭
+  endpoints:
+    web:
+      exposure:
+        include: health, prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}   # 모든 메트릭에 application="backend" (Grafana JVM 대시보드가 이 라벨로 앱을 고름)
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true             # API 응답 시간 구간별 개수 → Grafana에서 P95 계산
 
 jwt:
   secret: ${JWT_SECRET}            # 32바이트 이상. 로컬은 .env, 서버는 환경 변수로 주입
