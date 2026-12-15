@@ -13,7 +13,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * 클러스터의 Alloy가 토큰 없이 /actuator/prometheus에서 메트릭을 가져갈 수 있는지 확인한다.
+ * 클러스터의 Prometheus Agent가 토큰 없이 /actuator/prometheus에서 메트릭을 가져갈 수 있는지 확인한다.
  * 테스트에서는 메트릭 내보내기가 기본으로 꺼져 있어 @AutoConfigureMetrics로 켠다.
  */
 @SpringBootTest

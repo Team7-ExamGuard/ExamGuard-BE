@@ -44,7 +44,7 @@ management:
     health:
       probes:
         enabled: true
-  # 노출할 actuator 주소 (기본은 health만). prometheus: Alloy가 15초마다 가져가는 메트릭
+  # 노출할 actuator 주소 (기본은 health만). prometheus: Prometheus Agent가 15초마다 가져가는 메트릭
   endpoints:
     web:
       exposure:
