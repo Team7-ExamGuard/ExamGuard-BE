@@ -43,3 +43,6 @@ out/
 .env
 .env.*
 !.env.example
+
+### k6 ###
+k6/results/
