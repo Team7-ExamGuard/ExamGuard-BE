@@ -73,6 +73,32 @@ k6 run -e BASE_URL=http://localhost:8080 -e STUDENTS=3 -e EXAM_MIN=1 -e JOIN_SEC
 - 저장 P95 1초 미만 (알림 규칙과 같은 기준)
 - 로그인·문항 조회·제출 P95 2초 미만
 
+## 답안 유실 검사 (장애 실험)
+
+저장 성공(200) 응답을 받은 답안이 DB에 모두 남아 있는지 저장 한 건씩 대조한다. DB에 트리거를 걸어 저장될 때마다 (시험, 학생, version)을 같은 트랜잭션으로 기록하고, k6가 성공 응답을 받은 version 중 그 기록에 없는 것을 유실로 센다.
+
+`loss.sh`는 맥북에서 CP 노드에 SSH로 접속해 지금 Primary에 SQL을 실행한다. CP 노드는 기본이 cp2이고, cp2가 있는 장비를 끄는 실험이면 `CP=ubuntu@192.168.1.11`처럼 바꾼다.
+
+```bash
+# 1. 시험 전: 저장 기록 켜기 (실험하는 날 한 번)
+k6/loss.sh on
+
+# 2. 부하: CSV로 기록한다. 파일 이름은 회차마다 다르게
+K6_CSV_TIME_FORMAT=unix_milli k6 run -e STUDENTS=300 -e EXAM_MIN=15 -e JOIN_SEC=180 \
+  -e PASSWORD=<학생 비밀번호> -e ADMIN_PASSWORD=<admin 비밀번호> \
+  --out csv=k6/results/fault-1.csv k6/exam.js
+
+# 3. 시험 후: 유실 건수와 저장 재개까지 걸린 시간 (--cut은 맥북 시계로 잰 전원 차단 시각)
+k6/loss.sh check k6/results/fault-1.csv --cut 14:03:10.5
+
+# 4. 실험이 모두 끝나면: 트리거와 기록 삭제
+k6/loss.sh off
+```
+
+- **답안 유실:** 성공 응답을 받았는데 DB에 없는 저장 수. 1건이라도 있으면 학생과 version을 보여주고 종료 코드 1
+- **저장 실패:** `save_ok`의 실패 건수와 같다. 학생 화면에서는 재시도로 이어지므로 유실과 다르다
+- **저장 재개:** 차단 뒤 저장 성공이 가장 오래 끊겼다가 다시 나온 첫 성공 응답까지의 시간
+
 ## 테스트 시험 지우기
 
 실행할 때마다 `[k6]` 시험이 관리자 시험 목록에 남는다. 시연 전에 CP 노드에서 지운다 (Primary Pod를 찾아 psql 실행).
