@@ -99,6 +99,19 @@ k6/loss.sh off
 - **저장 실패:** `save_ok`의 실패 건수와 같다. 학생 화면에서는 재시도로 이어지므로 유실과 다르다
 - **저장 재개:** 차단 뒤 저장 성공이 가장 오래 끊겼다가 다시 나온 첫 성공 응답까지의 시간
 
+## 배포·롤백 시간 측정
+
+`rollout-watch.py`는 ArgoCD Application과 BE Deployment 상태를 약 1초마다 조회해, 바뀔 때마다 시각과 함께 화면과 CSV에 남긴다(조회만 한다). push한 시각과 비교하면 ArgoCD 감지와 복구까지 걸린 시간을 알 수 있다.
+
+```bash
+# push하기 전에 다른 터미널에서 켠다 (끝나면 Ctrl+C). 파일 이름은 회차마다 다르게
+k6/rollout-watch.py k6/results/rollback-2.watch.csv
+```
+
+- **롤백 실험:** 시험이 없을 때 한다. GitOps 저장소 `charts/examguard/values.yaml`의 BE 이미지 태그를 없는 값으로 바꿔 push하고, 새 Pod가 이미지를 받지 못하는 것을 확인한 뒤 `git revert`를 push한다
+- **측정 중에는 ArgoCD의 SYNC·REFRESH를 누르지 않는다.** 감지가 빨라져 실제보다 짧게 나온다
+- **접속:** 맥북 `~/.ssh/config`의 `laptop1`을 거쳐 cp2에 접속한다. 다른 경로는 `CP_SSH="ssh desktop ssh ubuntu@192.168.1.11"`처럼 지정한다
+
 ## 테스트 시험 지우기
 
 실행할 때마다 `[k6]` 시험이 관리자 시험 목록에 남는다. 시연 전에 CP 노드에서 지운다 (Primary Pod를 찾아 psql 실행).
