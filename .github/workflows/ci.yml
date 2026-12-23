@@ -1,19 +1,19 @@
 name: ci
 
-# PR을 열거나 main에 push할 때 테스트·빌드 확인
-# main에 push되면 Docker 이미지도 만들어 GHCR에 올린다
+# PR: test → build를 통과해야 merge할 수 있다 (main 브랜치 규칙의 필수 검사)
+# main에 merge되면 같은 검사를 거친 이미지를 GHCR에 올린다
 # 이미지가 올라가면 GitOps 리포의 이미지 태그도 바꿔 ArgoCD가 자동 배포하게 한다
 on:
   pull_request:
   push:
     branches: [main]
 
-# 기본은 읽기만. 이미지를 올리는 image 잡에서만 packages 쓰기 권한을 준다
+# 기본은 읽기만. 이미지를 올리는 build 잡에서만 packages 쓰기 권한을 준다
 permissions:
   contents: read
 
 jobs:
-  test-build:
+  test:
     runs-on: ubuntu-latest
 
     # 테스트가 실제 Postgres를 쓰므로 DB 컨테이너를 같이 띄움 (docker-compose.yml과 같은 이미지·계정)
@@ -43,18 +43,18 @@ jobs:
       # Gradle 의존성 캐시
       - uses: gradle/actions/setup-gradle@v4
 
-      # build = 컴파일 + 테스트 + jar
+      # test = 컴파일 + 테스트. jar는 아래 build 잡의 Dockerfile이 만든다
       # .env는 git에 없으므로 테스트 전용 JWT 키를 직접 지정 (실제 서버 키 아님)
-      - run: ./gradlew build
+      - run: ./gradlew test
         env:
           JWT_SECRET: ci-test-only-secret-not-a-real-key-0123456789abcdefghijklmnopqrs
 
   # Docker 이미지 빌드
   #   PR: 빌드만 해서 Dockerfile이 깨지지 않았는지 확인 (올리지 않음)
   #   main push: 빌드해서 ghcr.io/team7-examguard/examguard-backend:<커밋 SHA>로 올림
-  # 테스트는 위 test-build에서 끝났으므로 Dockerfile은 bootJar만 만든다
-  image:
-    needs: test-build
+  # 테스트는 위 test에서 끝났으므로 Dockerfile은 bootJar만 만든다
+  build:
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -98,7 +98,7 @@ jobs:
   # → ArgoCD가 Git 변경을 감지해 자동 배포 (기본 3분 간격 확인)
   # GitOps 리포 쓰기는 그 리포 전용 deploy key(GITOPS_DEPLOY_KEY)로 한다
   update-gitops:
-    needs: image
+    needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency: update-gitops # 이 저장소에서 연속 push가 겹치면 순서대로 처리
